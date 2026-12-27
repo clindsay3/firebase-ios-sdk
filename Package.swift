@@ -299,6 +299,8 @@ func packageTargets() -> [Target] {
       resources: [.process("Resources/PrivacyInfo.xcprivacy")],
       publicHeadersPath: "Public",
       cSettings: [
+        // Match the app's optimized builds. Keep Foundation checks in debug builds.
+        .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
         .headerSearchPath("../.."),
         .define("Firebase_VERSION", to: firebaseVersion),
         // TODO: - Add support for cflags cSetting so that we can set the -fno-autolink option
@@ -998,6 +1000,8 @@ func packageTargets() -> [Target] {
       path: "FirebaseRemoteConfig/Sources",
       publicHeadersPath: "Public",
       cSettings: [
+        // Match the app's optimized builds. Keep Foundation checks in debug builds.
+        .define("NS_BLOCK_ASSERTIONS", to: "1", .when(configuration: .release)),
         .headerSearchPath("../../"),
       ]
     ),

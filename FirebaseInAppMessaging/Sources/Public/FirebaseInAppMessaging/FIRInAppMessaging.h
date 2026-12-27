@@ -85,6 +85,9 @@ NS_SWIFT_NAME(InAppMessaging)
  */
 - (void)triggerEvent:(NSString *)eventName;
 
+/// Product identifiers mapped to localized prices, populated when the store loads.
+@property(nonatomic, copy, nullable) NSDictionary<NSString *, NSString *> *nihongo_variables;
+
 /**
  * This delegate should be set on the app side to receive message lifecycle events.
  */

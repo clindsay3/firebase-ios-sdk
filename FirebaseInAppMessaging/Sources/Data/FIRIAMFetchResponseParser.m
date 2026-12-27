@@ -47,6 +47,13 @@ static NSDictionary *_Nullable FIRIAMDictionaryOrNil(id _Nullable value) {
   return [value isKindOfClass:[NSDictionary class]] ? value : nil;
 }
 
+// Campaign data uses the app's preferred localization, e.g. "title_ja".
+static NSString *_Nullable NihongoOverride(NSDictionary *_Nullable data, NSString *field) {
+  NSString *language = NSBundle.mainBundle.preferredLocalizations.firstObject;
+  return FIRIAMStringOrNil(data[[NSString stringWithFormat:@"%@_%@", field, language]]);
+}
+
+NS_EXTENSION_UNAVAILABLE("Firebase In App Messaging is not supported for iOS extensions.")
 @implementation FIRIAMFetchResponseParser
 
 - (instancetype)initWithTimeFetcher:(id<FIRIAMTimeFetcher>)timeFetcher {
@@ -382,6 +389,13 @@ static NSDictionary *_Nullable FIRIAMDictionaryOrNil(id _Nullable value) {
       }
     }
 
+    NSDictionary *dataBundle = FIRIAMDictionaryOrNil(messageNode[@"dataBundle"]);
+    title = NihongoOverride(dataBundle, @"title") ?: title;
+    body = NihongoOverride(dataBundle, @"body") ?: body;
+    actionButtonText = NihongoOverride(dataBundle, @"actionButtonText") ?: actionButtonText;
+    secondaryActionButtonText =
+        NihongoOverride(dataBundle, @"secondaryActionButtonText") ?: secondaryActionButtonText;
+
     FIRIAMMessageContentDataWithImageURL *msgData =
         [[FIRIAMMessageContentDataWithImageURL alloc] initWithMessageTitle:title
                                                                messageBody:body
@@ -398,11 +412,6 @@ static NSDictionary *_Nullable FIRIAMDictionaryOrNil(id _Nullable value) {
                                                messageName:messageName
                                                contentData:msgData
                                            renderingEffect:renderEffect];
-    NSDictionary *dataBundle = nil;
-    id dataBundleNode = messageNode[@"dataBundle"];
-    if ([dataBundleNode isKindOfClass:[NSDictionary class]]) {
-      dataBundle = dataBundleNode;
-    }
     if (isTestMessage) {
       return [[FIRIAMMessageDefinition alloc] initTestMessageWithRenderData:renderData
                                                                     appData:dataBundle

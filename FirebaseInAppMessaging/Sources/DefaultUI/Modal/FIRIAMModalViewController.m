@@ -21,6 +21,7 @@
 
 #import "FirebaseInAppMessaging/Sources/DefaultUI/FIRCore+InAppMessagingDisplay.h"
 #import "FirebaseInAppMessaging/Sources/DefaultUI/Modal/FIRIAMModalViewController.h"
+#import "FirebaseInAppMessaging/Sources/Public/FirebaseInAppMessaging/FIRInAppMessaging.h"
 
 @interface FIRIAMModalViewController ()
 
@@ -121,10 +122,11 @@ static CGFloat LandScapePaddingBetweenImageAndTextColumn = 24;
   [self.view setBackgroundColor:[UIColor.grayColor colorWithAlphaComponent:0.5]];
   self.messageCardView.layer.cornerRadius = 4;
 
-  // populating values for display elements
-
-  self.titleLabel.text = self.modalDisplayMessage.title;
-  self.bodyTextView.text = self.modalDisplayMessage.bodyText;
+  // Prices may only become available after a campaign was fetched.
+  self.titleLabel.text = [self nihongo_applyVariablesTo:self.modalDisplayMessage.title];
+  NSString *body = [self.modalDisplayMessage.bodyText stringByReplacingOccurrencesOfString:@"<br>"
+                                                                             withString:@"\n"];
+  self.bodyTextView.text = [self nihongo_applyVariablesTo:body];
 
   if (self.modalDisplayMessage.imageData) {
     [self.imageView
@@ -135,19 +137,16 @@ static CGFloat LandScapePaddingBetweenImageAndTextColumn = 24;
     self.imageView.isAccessibilityElement = NO;
   }
 
-  self.messageCardView.backgroundColor = self.modalDisplayMessage.displayBackgroundColor;
-
-  self.titleLabel.textColor = self.modalDisplayMessage.textColor;
-  self.bodyTextView.textColor = self.modalDisplayMessage.textColor;
+  // Retain the storyboard's adaptive colors for light and dark appearances.
   self.bodyTextView.selectable = NO;
 
   if (self.modalDisplayMessage.actionButton.buttonText.length != 0) {
-    [self.actionButton setTitle:self.modalDisplayMessage.actionButton.buttonText
-                       forState:UIControlStateNormal];
+    NSString *caption = [self nihongo_applyVariablesTo:self.modalDisplayMessage.actionButton.buttonText];
+    [self.actionButton setTitle:caption forState:UIControlStateNormal];
     self.actionButton.backgroundColor = self.modalDisplayMessage.actionButton.buttonBackgroundColor;
     [self.actionButton setTitleColor:self.modalDisplayMessage.actionButton.buttonTextColor
                             forState:UIControlStateNormal];
-    self.actionButton.layer.cornerRadius = 4;
+    self.actionButton.layer.cornerRadius = 8;
 
     if (self.modalDisplayMessage.bodyText.length == 0) {
       self.buttonTopToBodyBottomConstraint.constant = 0;
@@ -172,6 +171,20 @@ static CGFloat LandScapePaddingBetweenImageAndTextColumn = 24;
     self.titleLabel, self.imageView, self.bodyTextView, self.actionButton, self.closeButton,
     self.messageCardView
   ];
+}
+
+- (nullable NSString *)nihongo_applyVariablesTo:(nullable NSString *)text {
+  NSDictionary<NSString *, NSString *> *variables = [FIRInAppMessaging inAppMessaging].nihongo_variables;
+  // Replace longer product IDs first when one ID is a prefix of another.
+  NSArray<NSString *> *keys = [variables.allKeys
+      sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        return [@(b.length) compare:@(a.length)];
+      }];
+  for (NSString *key in keys) {
+    text = [text stringByReplacingOccurrencesOfString:[@"$" stringByAppendingString:key]
+                                           withString:variables[key]];
+  }
+  return text;
 }
 
 // for text display UIview, which could be a UILabel or UITextView, decide the fit height under a
@@ -453,12 +466,6 @@ struct TitleBodyButtonHeightInfo {
                                              to:nil
                                            from:nil
                                        forEvent:nil];
-
-  if (self.modalDisplayMessage.campaignInfo.renderAsTestMessage) {
-    FIRLogDebug(kFIRLoggerInAppMessagingDisplay, @"I-FID300011",
-                @"Flushing the close button since this is a test message.");
-    [self flashCloseButton:self.closeButton];
-  }
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -468,19 +475,8 @@ struct TitleBodyButtonHeightInfo {
   UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, self.titleLabel);
 }
 
-- (void)flashCloseButton:(UIButton *)closeButton {
-  closeButton.alpha = 1.0f;
-  [UIView animateWithDuration:2.0
-                        delay:0.0
-                      options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionRepeat |
-                              UIViewAnimationOptionAutoreverse |
-                              UIViewAnimationOptionAllowUserInteraction
-                   animations:^{
-                     closeButton.alpha = 0.1f;
-                   }
-                   completion:^(BOOL finished){
-                       // Do nothing
-                   }];
+- (UIStatusBarStyle)preferredStatusBarStyle {
+  return UIStatusBarStyleLightContent;
 }
 @end
 
